@@ -69,3 +69,13 @@ Local toolchain and APK build checks passed. Hosted verification results are ava
 ## Phase 2 verification
 
 On 2026-12-01 the original scaffold built from a clean Git archive. The Phase 2 player passed three Rust unit tests and a Kotlin/JVM integration test against the generated UniFFI bindings and host native library. The APK signature and both packaged ARM shared libraries passed the verification script. No device was attached for audible playback, background notification, or Bluetooth acceptance testing.
+
+## Phase 3 native YouTube Music integration
+
+The 0.2.0 scaffold uses the Rust networking feature by default. The catalog cache holds up to eight pages for five minutes. Audio resolution happens on the Media3 loader thread when an online queue item opens. Short reopens can reuse the current rendition for up to thirty seconds, subject to the URL expiry. Local files keep their existing MediaStore playback path.
+
+The build reads the non-secret protocol revision from `VELORA_INNERTUBE_CLIENT_VERSION`. GitHub Actions can read it from the repository variable of the same name. Set it only for an authorized deployment. With no revision supplied the APK builds, runs its offline library and displays the provider configuration status in its online view.
+
+Rust fixtures exercise catalog renderers, continuation parsing, bitrate selection and provider denial. Kotlin/JVM tests exercise typed failures through the generated bindings. Live InnerTube catalog responses, audible online playback, Bluetooth and on-device resource consumption have not been verified. The build configuration and tests establish no claim of performance improvement over ArchiveTune.
+
+For an authorized live smoke test, supply the client revision and `VELORA_TEST_VIDEO_ID` for a permitted recording, then run `cargo test --locked --lib authorized_catalog_and_audio -- --ignored`. It searches for that ID, resolves its economy rendition and requests an initial byte range.

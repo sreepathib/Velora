@@ -5,7 +5,9 @@ pub fn playback_order(uris: Vec<String>, start: String, shuffle: bool) -> Vec<St
     let mut seen = std::collections::HashSet::new();
     let mut order: Vec<_> = uris
         .into_iter()
-        .filter(|u| u.starts_with("content://") && seen.insert(u.clone()))
+        .filter(|u| {
+            (u.starts_with("content://") || u.starts_with("ytmusic:")) && seen.insert(u.clone())
+        })
         .collect();
     if shuffle && !order.is_empty() {
         if let Some(pos) = order.iter().position(|u| u == &start) {

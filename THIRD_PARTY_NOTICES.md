@@ -20,3 +20,7 @@ Consult the [Android version catalog](gradle/libs.versions.toml), [Android build
 ## ArchiveTune reference review
 
 Reviewed ArchiveTune at commit `210a0f430f50981cde5dda262804e7cb3a2939f1`, whose repository includes the GNU GPL v3 license. Its LocalSongScanner queries MediaStore after checking permission, LocalMediaIndexer handles indexing files, MusicDatabase maps the library with Room, and MusicService integrates the playback session with Android. Velora independently implements permission-aware content-URI discovery and a Media3 session, with library reconciliation and storage in Rust. No ArchiveTune code or assets are included. [Reviewed sources](https://github.com/rukamori/ArchiveTune/tree/210a0f430f50981cde5dda262804e7cb3a2939f1/app/src/main/kotlin/moe/rukamori/archivetune)
+
+### InnerTube reference
+
+ArchiveTune revision 210a0f430f50981cde5dda262804e7cb3a2939f1 separates paginated search (OnlineSearchViewModel), playlist browsing (OnlinePlaylistViewModel), related music (SearchDiscoveryRepository) and playback format resolution (YTPlayerUtils). Velora follows that architecture with an independently written Rust transport and renderer parser, original Compose screens and its existing Media3 service. No ArchiveTune source or assets were imported. The upstream GPL license and YouTube's provider terms apply to different activities. [ArchiveTune source](https://github.com/rukamori/ArchiveTune/tree/210a0f430f50981cde5dda262804e7cb3a2939f1) · [YouTube terms](https://www.youtube.com/static?template=terms)

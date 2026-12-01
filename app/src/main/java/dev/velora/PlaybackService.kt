@@ -16,7 +16,9 @@ class PlaybackService : MediaSessionService() {
     private val writer = Executors.newSingleThreadExecutor()
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).build().apply {
+        val player = ExoPlayer.Builder(this).setMediaSourceFactory(
+            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(MusicSources(this).factory)
+        ).build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
             addListener(object : Player.Listener {
@@ -24,7 +26,7 @@ class PlaybackService : MediaSessionService() {
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) { recorded = null }
                 override fun onEvents(player: Player, events: Player.Events) {
                     val id = player.currentMediaItem?.mediaId ?: return
-                    if (player.isPlaying && id != recorded) {
+                    if (player.isPlaying && id.startsWith("content://") && id != recorded) {
                         recorded = id
                         writer.execute { runCatching { DeviceLibrary.core(applicationContext).played(id) }
                             .onFailure { Log.e("Velora", "Could not record playback", it) } }
@@ -40,6 +42,15 @@ class PlaybackService : MediaSessionService() {
                 mediaItems: List<MediaItem>
             ): ListenableFuture<List<MediaItem>> {
                 val localItems = mediaItems.map { item ->
+                    if (item.mediaId.startsWith("ytmusic:")) {
+                        val id = item.mediaId.removePrefix("ytmusic:")
+                        if (BuildConfig.INNERTUBE_CLIENT_VERSION.isEmpty() || controller.packageName != packageName ||
+                            !id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
+                            return Futures.immediateFailedFuture(IllegalArgumentException("Invalid online queue item"))
+                        }
+                        return@map MediaItem.Builder().setMediaId(item.mediaId).setUri("ytmusic://track/$id")
+                            .setMediaMetadata(item.mediaMetadata).build()
+                    }
                     val uri = Uri.parse(item.mediaId)
                     if (uri.scheme != "content" || uri.authority != "media") {
                         return Futures.immediateFailedFuture(IllegalArgumentException("Expected a MediaStore audio URI"))

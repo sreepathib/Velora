@@ -107,8 +107,13 @@ class MainActivity : ComponentActivity() {
         var menu by remember { mutableStateOf(false) }
         var editing by remember { mutableStateOf<Track?>(null) }
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
-            Text("Velora", style = MaterialTheme.typography.headlineMedium)
-            if (!allowed) {
+            var online by rememberSaveable { mutableStateOf(false) }
+            Row {
+                Text("Velora", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { online = !online }) { Text(if (online) "Local library" else "YouTube Music") }
+            }
+            if (online) YouTubeMusicScreen(player, Modifier.weight(1f))
+            else if (!allowed) {
                 Text("Allow audio access to discover songs on this device.")
                 Button(onClick = { ask.launch(permission) }) { Text("Allow audio access") }
             } else {
@@ -201,7 +206,14 @@ private fun PlaybackControls(player: MediaController?, revision: Int) {
     val duration = player?.duration?.coerceAtLeast(0) ?: 0
     var pos by remember(current) { mutableLongStateOf(0L) }
     var dragging by remember(current) { mutableStateOf<Float?>(null) }
-    LaunchedEffect(player, current) { while (true) { pos = player!!.currentPosition; delay(500) } }
+    LaunchedEffect(player, current, revision) {
+        if (player == null) return@LaunchedEffect
+        pos = player.currentPosition
+        while (player.isPlaying) {
+            delay(750)
+            pos = player.currentPosition
+        }
+    }
     Text(current.mediaMetadata.title?.toString().orEmpty(), style = MaterialTheme.typography.titleMedium)
     Slider(value = dragging ?: (pos.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f),
         onValueChange = { dragging = it }, enabled = duration > 0,

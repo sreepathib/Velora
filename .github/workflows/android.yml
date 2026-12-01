@@ -21,6 +21,8 @@ jobs:
           VELORA_ACCEPT_ANDROID_SDK_LICENSE: ${{ vars.VELORA_ACCEPT_ANDROID_SDK_LICENSE }}
         run: scripts/setup-dev.sh
       - name: Assemble and verify both Android ABIs
+        env:
+          VELORA_INNERTUBE_CLIENT_VERSION: ${{ vars.VELORA_INNERTUBE_CLIENT_VERSION }}
         run: scripts/verify-dev.sh
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
