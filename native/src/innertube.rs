@@ -253,9 +253,11 @@ pub async fn music_catalog(
 fn direct_audio(data: &Value, economy: bool) -> Result<String, CatalogError> {
     let status = &data["playabilityStatus"];
     if status["status"] != "OK" {
-        return Err(err(status["reason"]
-            .as_str()
-            .unwrap_or("YouTube Music did not authorize playback")));
+        return Err(err(&format!(
+            "Playback status: {} — {}",
+            status["status"].as_str().unwrap_or("UNKNOWN"),
+            status["reason"].as_str().unwrap_or("No reason supplied")
+        )));
     }
     let formats = data["streamingData"]["adaptiveFormats"]
         .as_array()
