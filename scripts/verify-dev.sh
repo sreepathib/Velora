@@ -15,7 +15,8 @@ adb version
 toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 "$toolchain/clang" --version
 ./gradlew --version
-./gradlew --no-daemon :app:assembleDebug
+cargo test --locked --lib
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

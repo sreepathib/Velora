@@ -10,7 +10,13 @@ The build retrieves the following separately maintained components. Their licens
 | JNA | LGPL-2.1-or-later or Apache-2.0 |
 | UniFFI | MPL-2.0 |
 | RustFFT and Reqwest | MIT or Apache-2.0 |
-| Tokio | MIT |
-| SQLite engine supplied by Android | Public domain |
+| Tokio, rusqlite and libsqlite3-sys | MIT |
+| rand and thiserror | MIT or Apache-2.0 |
+| Bundled SQLite engine | Public domain |
 
 Consult the [Android version catalog](gradle/libs.versions.toml), [Android build configuration](app/build.gradle), and [Cargo lockfile](Cargo.lock) for component identities and versions. Transitive libraries retain their own upstream licenses. Google's Android SDK and NDK are installed separately under the Android SDK License Agreement and applicable component licenses.
+
+
+## ArchiveTune reference review
+
+Reviewed ArchiveTune at commit `210a0f430f50981cde5dda262804e7cb3a2939f1`, whose repository includes the GNU GPL v3 license. Its LocalSongScanner queries MediaStore after checking permission, LocalMediaIndexer handles indexing files, MusicDatabase maps the library with Room, and MusicService integrates the playback session with Android. Velora independently implements permission-aware content-URI discovery and a Media3 session, with library reconciliation and storage in Rust. No ArchiveTune code or assets are included. [Reviewed sources](https://github.com/rukamori/ArchiveTune/tree/210a0f430f50981cde5dda262804e7cb3a2939f1/app/src/main/kotlin/moe/rukamori/archivetune)

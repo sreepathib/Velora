@@ -1,6 +1,6 @@
 # Project Velora development environment
 
-Installed in the remote Codespace on 2026-12-01, in `/workspaces/codespaces-blank/Velora`. The Android module contains an application manifest, and the Rust crate declares an empty UniFFI component. Together they exercise the APK build before player development begins.
+Installed in the remote Codespace on 2026-12-01, in `/workspaces/codespaces-blank/Velora`. The initial scaffold has been extended with the Phase 2 local player. See the README for playback controls and device verification.
 
 ## Host and tools
 
@@ -17,7 +17,7 @@ The initial inspection found Ubuntu 24.04.5 LTS, kernel 6.8.0-1070-azure, 2 x86-
 
 The image also supplied JDK 25 and Gradle 9.8.2. Velora selects JDK 21 and downloads the checksum-pinned Gradle binary distribution through its wrapper. Kotlin 2.2.20 supports Gradle 8.13 and AGP 8.11.1. [Android compatibility table](https://developer.android.com/build/releases/agp-8-11-0-release-notes) · [Kotlin Gradle compatibility](https://kotlinlang.org/docs/gradle-configure-project.html)
 
-## Dependencies
+## Initial scaffold dependency selections
 
 | Area | Versions configured |
 | --- | --- |
@@ -28,7 +28,7 @@ The image also supplied JDK 25 and Gradle 9.8.2. Velora selects JDK 21 and downl
 | Native | UniFFI 0.29.4, Android JNA AAR 5.17.0, RustFFT 6.4.1 |
 | Optional Rust networking | Cargo feature `network` enables Tokio 1.54.1, Reqwest 0.12.28 with rustls, and UniFFI's Tokio support |
 
-Android versions live in [the Gradle catalog](gradle/libs.versions.toml). The [native manifest](native/Cargo.toml) and [Cargo.lock](Cargo.lock) define the Rust graph. The standard APK build uses the default native features.
+Android versions live in [the Gradle catalog](gradle/libs.versions.toml). The [native manifest](native/Cargo.toml) and [Cargo.lock](Cargo.lock) define the Rust graph. Phase 2 uses bundled SQLite via rusqlite in the native crate. Room, KSP, DataStore and the image/network libraries are inactive in the app. UniFFI generates Kotlin bindings under the ignored app build directory from a host build of the same crate used for Android.
 
 ## Reproduce or verify
 
@@ -65,3 +65,7 @@ The [APK workflow](.github/workflows/android.yml) runs the setup and verificatio
 ## Remaining blockers and verification scope
 
 Local toolchain and APK build checks passed. Hosted verification results are available in the repository’s Android debug APK workflow history. The pinned devcontainer image manifest was verified for linux/amd64, and the post-create setup command was exercised in the current Codespace. A fresh container rebuild and Android device execution were outside this verification run.
+
+## Phase 2 verification
+
+On 2026-12-01 the original scaffold built from a clean Git archive. The Phase 2 player passed three Rust unit tests and a Kotlin/JVM integration test against the generated UniFFI bindings and host native library. The APK signature and both packaged ARM shared libraries passed the verification script. No device was attached for audible playback, background notification, or Bluetooth acceptance testing.

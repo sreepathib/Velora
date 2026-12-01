@@ -9,6 +9,7 @@ license = "GPL-3.0-only"
 crate-type = ["cdylib"]
 
 [features]
+bindgen = ["uniffi/cli"]
 network = ["dep:tokio", "dep:reqwest", "uniffi/tokio"]
 
 [dependencies]
@@ -16,3 +17,11 @@ uniffi = "=0.29.4"
 rustfft = "=6.4.1"
 tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
+rusqlite = { version = "0.37", features = ["bundled"] }
+thiserror = "2"
+rand = "0.9"
+
+[[bin]]
+name = "generate-bindings"
+path = "tools/bindgen.rs"
+required-features = ["bindgen"]

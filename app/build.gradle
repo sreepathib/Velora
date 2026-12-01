@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.kotlin)
     alias(libs.plugins.compose)
-    alias(libs.plugins.ksp)
 }
 
 android {
@@ -13,6 +12,7 @@ android {
 
     defaultConfig {
         applicationId = 'dev.velora'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -24,6 +24,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.androidTest.java.srcDir('src/test/java')
+    sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/uniffi'))
     sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/rust/jniLibs'))
 }
 
@@ -39,20 +41,31 @@ def buildNative = tasks.register('buildNative', Exec) {
         '--platform', '24', '-o', nativeLibs.get().asFile,
         'build', '--release', '--locked', '-p', 'velora-native'
 }
-tasks.named('preBuild') { dependsOn(buildNative) }
+def bindings = tasks.register('generateBindings', Exec) {
+    workingDir rootDir
+    commandLine 'bash', 'scripts/generate-bindings.sh'
+    inputs.files(rootProject.fileTree('native'), rootProject.file('Cargo.lock'), rootProject.file('scripts/generate-bindings.sh'))
+    outputs.dir(layout.buildDirectory.dir('generated/uniffi'))
+}
+tasks.named('preBuild') { dependsOn(buildNative, bindings) }
 
 dependencies {
     implementation platform(libs.compose.bom)
     implementation libs.compose.ui
     implementation libs.material3
     implementation libs.exoplayer
-    implementation libs.room.runtime
-    ksp libs.room.compiler
-    implementation libs.sqlite
-    implementation libs.datastore
-    implementation libs.okhttp
-    implementation libs.coil.compose
-    implementation libs.coil.network
+    implementation "androidx.media3:media3-session:1.7.1"
+    implementation "androidx.activity:activity-compose:1.10.1"
+    testImplementation "junit:junit:4.13.2"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "junit:junit:4.13.2"
     implementation libs.coroutines
     implementation "net.java.dev.jna:jna:${libs.versions.jna.get()}@aar"
+}
+
+android.testOptions.unitTests.all {
+    systemProperty 'jna.library.path', new File(rootDir, 'target/debug').absolutePath
+}
+dependencies {
+    testRuntimeOnly "net.java.dev.jna:jna:${libs.versions.jna.get()}@jar"
 }
