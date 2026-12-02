@@ -25,4 +25,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Velora"
-include(":app")
+include(":app", ":innertube")

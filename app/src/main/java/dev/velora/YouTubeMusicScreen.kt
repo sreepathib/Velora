@@ -13,7 +13,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.*
-import uniffi.velora_native.*
+import dev.velora.online.MusicEntry
+import dev.velora.online.MusicPage
+import dev.velora.online.MusicView
 
 private fun MusicEntry.toPlayerItem() = MediaItem.Builder().setMediaId("ytmusic:" + id)
     .setUri("ytmusic://track/$id")
@@ -47,7 +49,7 @@ internal fun YouTubeMusicScreen(player: MediaController?, modifier: Modifier = M
         message = ""
         page = null
         try {
-            page = withContext(Dispatchers.IO) { musicCatalog(current.view, current.input, current.token, version) }
+            page = withContext(Dispatchers.IO) { onlineMusic.catalog(current.view, current.input, current.token) }
             if (page?.entries?.isEmpty() == true) message = "No playable tracks or playlists in this response."
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { message = e.localizedMessage.orEmpty() }

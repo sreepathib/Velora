@@ -13,7 +13,7 @@ The initial inspection found Ubuntu 24.04.5 LTS, kernel 6.8.0-1070-azure, 2 x86-
 | Android SDK | Command-line Tools **19.0** (13114758), Android 16 **API 36 revision 2**, Build Tools **35.0.0**, Platform-Tools **37.0.3**, adb **1.0.41** |
 | Android NDK | **r27c**, side-by-side revision **27.2.12479018**, Android Clang **18.0.3** |
 | Rust | Stable release **1.95.0**, Cargo **1.95.0**, Rustup **1.28.2**, cargo-ndk **4.1.2** |
-| Targets | `aarch64-linux-android` → `arm64-v8a`, `armv7-linux-androideabi` → `armeabi-v7a`. Native and Android minimum API **24**, compile and target API **36**. |
+| Targets | `aarch64-linux-android` → `arm64-v8a`, `armv7-linux-androideabi` → `armeabi-v7a`. Native and Android minimum API **26**, compile and target API **36**. |
 
 The image also supplied JDK 25 and Gradle 9.8.2. Velora selects JDK 21 and downloads the checksum-pinned Gradle binary distribution through its wrapper. Kotlin 2.2.20 supports Gradle 8.13 and AGP 8.11.1. [Android compatibility table](https://developer.android.com/build/releases/agp-8-11-0-release-notes) · [Kotlin Gradle compatibility](https://kotlinlang.org/docs/gradle-configure-project.html)
 
@@ -72,10 +72,10 @@ On 2026-12-01 the original scaffold built from a clean Git archive. The Phase 2 
 
 ## Phase 3 native YouTube Music integration
 
-The 0.2.0 scaffold uses the Rust networking feature by default. The catalog cache holds up to eight pages for five minutes. Audio resolution happens on the Media3 loader thread when an online queue item opens. Short reopens can reuse the current rendition for up to thirty seconds, subject to the URL expiry. Local files keep their existing MediaStore playback path.
+The app uses the Kotlin `:innertube` module for online browsing and playback resolution. Rust networking is an opt-in legacy Cargo feature. The catalog cache holds up to eight pages for five minutes. Audio resolution happens on the Media3 loader thread when an online queue item opens. Short reopens can reuse the current rendition for up to thirty seconds, subject to the URL expiry. Local files keep their existing MediaStore playback path.
 
 The build reads the non-secret protocol revision from `VELORA_INNERTUBE_CLIENT_VERSION`. GitHub Actions can read it from the repository variable of the same name. Set it only for an authorized deployment. With no revision supplied the APK builds, runs its offline library and displays the provider configuration status in its online view.
 
-Rust fixtures exercise catalog renderers, continuation parsing, bitrate selection and provider denial. Kotlin/JVM tests exercise typed failures through the generated bindings. Live InnerTube catalog responses, audible online playback, Bluetooth and on-device resource consumption have not been verified. The build configuration and tests establish no claim of performance improvement over ArchiveTune.
+Kotlin fixtures exercise catalog requests, continuation parsing, visitor-session propagation, bitrate selection and provider denials. Kotlin/JVM tests exercise the local library through the generated Rust bindings. Live InnerTube catalog responses, audible online playback, Bluetooth and on-device resource consumption have not been verified. The build configuration and tests establish no claim of performance improvement over ArchiveTune.
 
-For an authorized live smoke test, supply the client revision and `VELORA_TEST_VIDEO_ID` for a permitted recording, then run `cargo test --locked --lib authorized_player_and_audio -- --ignored`. Supply the 11-character video ID. The test resolves its economy rendition directly and requests an initial byte range.
+Run the Kotlin backend fixtures with `./gradlew :innertube:test`. For an authorized live check, set `VELORA_INNERTUBE_CLIENT_VERSION` and `VELORA_TEST_VIDEO_ID` for a permitted recording, then run `./gradlew :innertube:test --tests '*LivePlaybackTest' --rerun-tasks`. The check resolves a stream and requests its first byte range. Audible Media3 playback requires a device check.
