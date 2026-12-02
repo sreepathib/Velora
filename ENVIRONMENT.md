@@ -78,4 +78,4 @@ The build reads the non-secret protocol revision from `VELORA_INNERTUBE_CLIENT_V
 
 Rust fixtures exercise catalog renderers, continuation parsing, bitrate selection and provider denial. Kotlin/JVM tests exercise typed failures through the generated bindings. Live InnerTube catalog responses, audible online playback, Bluetooth and on-device resource consumption have not been verified. The build configuration and tests establish no claim of performance improvement over ArchiveTune.
 
-For an authorized live smoke test, supply the client revision and `VELORA_TEST_VIDEO_ID` for a permitted recording, then run `cargo test --locked --lib authorized_catalog_and_audio -- --ignored`. It searches for that ID, resolves its economy rendition and requests an initial byte range.
+For an authorized live smoke test, supply the client revision and `VELORA_TEST_VIDEO_ID` for a permitted recording, then run `cargo test --locked --lib authorized_player_and_audio -- --ignored`. Supply the 11-character video ID. The test resolves its economy rendition directly and requests an initial byte range.

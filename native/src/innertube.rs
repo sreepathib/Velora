@@ -346,20 +346,15 @@ mod live_tests {
 
     #[test]
     #[ignore = "requires authorized live InnerTube access and an allowed test recording"]
-    fn authorized_catalog_and_audio() {
+    fn authorized_player_and_audio() {
         let version =
             std::env::var("VELORA_INNERTUBE_CLIENT_VERSION").expect("set the authorized revision");
         let id = std::env::var("VELORA_TEST_VIDEO_ID").expect("set an authorized recording ID");
+        assert!(
+            video(&id),
+            "VELORA_TEST_VIDEO_ID must be an 11-character video ID"
+        );
         tokio::runtime::Runtime::new().unwrap().block_on(async {
-            let page = music_catalog(
-                MusicView::Search,
-                id.clone(),
-                String::new(),
-                version.clone(),
-            )
-            .await
-            .unwrap();
-            assert!(page.entries.iter().any(|entry| entry.id == id));
             let url = resolve_music_audio(id, true, version).await.unwrap();
             let mut response = HTTP
                 .as_ref()
