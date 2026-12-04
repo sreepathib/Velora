@@ -31,3 +31,66 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 3
+
+  appetize:
+    name: Appetize browser preview
+    needs: build
+    if: >-
+      github.repository == 'sreepathib/Velora' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/release/velora-v1' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: velora-appetize-preview
+      cancel-in-progress: false
+    steps:
+      - name: Download verified development APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: velora-debug
+          path: apk
+
+      - name: Find the existing Velora preview
+        id: existing
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${APPETIZE_API_TOKEN:?Missing APPETIZE_API_TOKEN}"
+          # The pinned action serializes inputs in its diagnostic output.
+          # GitHub masks the raw secret. Also mask its JSON-escaped representation.
+          jq -nr '"::add-mask::" + (env.APPETIZE_API_TOKEN | tojson | .[1:-1] | gsub("%"; "%25"))'
+          # Appetize stores the key with the build. An interrupted job can recover it here.
+          key=$(curl --fail --silent --show-error --max-time 60 --retry 2 \
+            -H "X-API-KEY: $APPETIZE_API_TOKEN" https://api.appetize.io/v1/apps/all |
+            jq -er '
+              .data | if type != "array" then error("Unexpected Appetize inventory") else . end
+              | map(select(.platform == "android" and
+                  (.note == "sreepathib/Velora Actions preview" or .bundle == "dev.velora")))
+              | if length == 0 then ""
+                elif length == 1 and (.[0].publicKey | strings | test("^[A-Za-z0-9_-]+$"))
+                then .[0].publicKey
+                else error("Cannot identify a unique Velora public key") end')
+          echo "publicKey=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Velora to Appetize
+        id: upload
+        uses: appetizeio/github-action-appetize@2a2c772c74955925c1a7575fea8e4d58056f547d # v1.1.0
+        with:
+          apiToken: ${{ secrets.APPETIZE_API_TOKEN }}
+          publicKey: ${{ steps.existing.outputs.publicKey }}
+          platform: android
+          appFile: apk/app-debug.apk
+          note: sreepathib/Velora Actions preview
+
+      - name: Link the Android 11 preview
+        env:
+          PUBLIC_KEY: ${{ steps.upload.outputs.publicKey }}
+          PREVIOUS_KEY: ${{ steps.existing.outputs.publicKey }}
+        run: |
+          set -euo pipefail
+          [[ "$PUBLIC_KEY" =~ ^[A-Za-z0-9_-]+$ ]]
+          [[ -z "$PREVIOUS_KEY" || "$PREVIOUS_KEY" == "$PUBLIC_KEY" ]]
+          printf '[Run Velora on a Pixel 4 with Android 11](https://appetize.io/app/%s?device=pixel4&osVersion=11.0)\n' \
+            "$PUBLIC_KEY" >> "$GITHUB_STEP_SUMMARY"

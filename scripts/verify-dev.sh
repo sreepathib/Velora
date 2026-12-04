@@ -23,10 +23,13 @@ trap 'rm -rf -- "$scratch"' EXIT
 for abi in arm64-v8a armeabi-v7a; do
     machine=ARM
     [[ $abi != arm64-v8a ]] || machine=AArch64
-    unzip -p "$apk" "lib/$abi/libvelora_native.so" > "$scratch/library.so"
-    "$toolchain/llvm-readelf" -h "$scratch/library.so" > "$scratch/header"
-    grep -Eq "Machine:[[:space:]]+$machine$" "$scratch/header"
-    grep -Eq 'Type:[[:space:]]+DYN' "$scratch/header"
-    printf '%s contains a linked %s shared library for %s\n' "$apk" "$machine" "$abi"
+    # Appetize Android 11 supports ARM binaries. Check both sides of the UniFFI bridge.
+    for library in libvelora_native.so libjnidispatch.so; do
+        unzip -p "$apk" "lib/$abi/$library" > "$scratch/library.so"
+        "$toolchain/llvm-readelf" -h "$scratch/library.so" > "$scratch/header"
+        grep -Eq "Machine:[[:space:]]+$machine$" "$scratch/header"
+        grep -Eq 'Type:[[:space:]]+DYN' "$scratch/header"
+        printf '%s contains %s for %s (%s)\n' "$apk" "$library" "$abi" "$machine"
+    done
 done
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
