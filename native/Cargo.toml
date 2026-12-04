@@ -9,7 +9,7 @@ license = "GPL-3.0-only"
 crate-type = ["cdylib"]
 
 [features]
-default = ["network"]
+default = []
 bindgen = ["uniffi/cli"]
 network = ["dep:tokio", "dep:reqwest", "uniffi/tokio"]
 
