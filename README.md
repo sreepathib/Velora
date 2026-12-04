@@ -1,30 +1,17 @@
 # Velora
 
-Velora is a local music player for Android 7.0 and later on arm64-v8a and armeabi-v7a devices. Grant audio access on first launch to index songs that Android MediaStore classifies as music. Use **Rescan** after adding or deleting files.
+Velora 1.0 is an independent Android music player for Android 7.0 or later on arm64-v8a and armeabi-v7a. The release branch ports ArchiveTune’s library navigation, track rows, mini player and Media3 library service to Velora’s existing offline music library. Its Android application ID is `dev.velora`.
 
-Tap a song to play the current filtered list. The library menu switches between songs, favorites, recent listening history, named playlists, and the playback queue. **Options** on a track lets you favorite it, enqueue it, or add it to a new or existing playlist. The transport provides seeking, previous/next, a one-shot queue shuffle that keeps the current track, and repeat off/one/all. Playback continues when the activity closes, with transport controls in the Android media notification and on compatible headsets.
+Grant audio access to index the device’s music. Search by title, artist or album. Open a track’s **Options** to favorite it, enqueue it or add it to a named playlist. The library also includes recent listening history. Use **Rescan** after changing files. Playback continues in the background with notification and headset controls. Favorites, history and playlists persist in the device database. The active queue lasts for the playback service session.
 
-## Architecture and verification
+**YouTube Music** provides search, discovery, related tracks and public playlist browsing when the build has authorized InnerTube access. For an authorized deployment, configure the repository variable `VELORA_INNERTUBE_CLIENT_VERSION` with the authorized WEB_REMIX revision. The default build opens the offline library without provider configuration. Playback requests a direct audio URL when Media3 opens the track. A provider challenge, unavailable recording or protected format can prevent playback.
 
-Rust owns metadata normalization, library reconciliation, Unicode search, playlists, favorites, listening history, and queue ordering. A transaction updates the bundled SQLite database after a successful MediaStore query. Kotlin uses generated UniFFI bindings to access the Rust core. ExoPlayer owns the live timeline in a MediaSessionService. Library data survives process restarts; the playback queue lasts for the service session.
+The Kotlin backend keeps up to eight catalog pages for five minutes and briefly reuses the active audio URL. The HTTP audio cache uses up to 64 MiB of app cache storage and follows HTTP cache directives. Range responses may require fresh network access. Auto quality selects a lower bitrate on metered networks. The pre-existing Rust core handles local library storage, metadata and queue ordering.
 
-The verification script runs Rust unit tests, a Kotlin-to-Rust SQLite integration test on the build host, and dual-ABI APK checks. On an attached ARM Android device, run `./gradlew connectedDebugAndroidTest` to exercise the same bindings against the packaged native library. For playback acceptance, load two music files, test seek/skip/repeat, background the activity, and operate the notification and headset controls.
+## Development APK
 
-## Build in a Codespace
+Pushes to `release/velora-v1` run **Android debug APK** on GitHub Actions. Download **velora-debug** from the successful run for the desired commit. CI runs `scripts/setup-dev.sh` and `scripts/verify-dev.sh`, including offline fixtures, Kotlin/Rust integration, APK signature validation and native-library checks for both ARM ABIs. SDK installation requires acceptance of the Android SDK license as described in [the environment guide](ENVIRONMENT.md).
 
-Open the repository in its devcontainer. The setup script installs missing tools and prompts for Android SDK license acceptance when needed. From the repository root, run:
+Before promoting the branch to main, install the development APK on an ARM Android device. Check scanning, playlist persistence, seek and skip, playback with the screen locked, headset and notification controls. Test authorized online search and playback separately and record network use and playback performance on the device.
 
-```bash
-scripts/setup-dev.sh
-scripts/verify-dev.sh
-```
-
-Verification assembles the debug APK, inspects both native libraries, and checks the APK signature. Find it at `app/build/outputs/apk/debug/app-debug.apk`. The Android debug APK workflow runs the same verification on pull requests and pushes to main. See [environment details](ENVIRONMENT.md).
-
-Velora's original code is licensed under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream components.
-
-## YouTube Music
-
-The native online view uses a Rust InnerTube adapter for search, discovery shelves, track-based recommendations and public playlist browsing. Selecting a song requests playback separately. Velora hands directly supplied HTTPS audio to its existing Media3 session. Auto quality selects the lower bitrate on a metered connection. Economy and High apply to the next selection. Catalog pages are cached in memory for five minutes, up to eight pages. Signed playback responses and audio are not stored on disk.
-
-InnerTube is an unofficial interface. For deployments authorized to use it, set `VELORA_INNERTUBE_CLIENT_VERSION` to the authorized WEB_REMIX revision before building. A client revision identifies a protocol version and does not confer permission. The standard build keeps the offline library available and reports missing provider configuration. Sign-in challenges, protected formats, schema changes and region restrictions can prevent online playback. This integration has fixture coverage; live catalog availability and playback need verification in an authorized environment.
+Tap **Velora** in the app for attribution, GPL terms and corresponding source. The application is distributed under GPLv3. [License](LICENSE) · [Third-party notices and source revisions](THIRD_PARTY_NOTICES.md)

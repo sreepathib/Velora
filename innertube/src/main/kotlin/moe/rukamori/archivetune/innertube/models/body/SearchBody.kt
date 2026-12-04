@@ -1,0 +1,17 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+// Adapted for Velora on 2026-12-04 to use Gson serialization.
+package moe.rukamori.archivetune.innertube.models.body
+
+import moe.rukamori.archivetune.innertube.models.Context
+
+data class SearchBody(
+    val context: Context,
+    val query: String?,
+    val params: String?,
+)

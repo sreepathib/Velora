@@ -16,7 +16,7 @@ toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 "$toolchain/clang" --version
 ./gradlew --version
 cargo test --locked --lib
-./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+./gradlew --no-daemon :innertube:test :app:testDebugUnitTest :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

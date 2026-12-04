@@ -10,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -104,28 +107,44 @@ class MainActivity : ComponentActivity() {
                 lists = names
             } catch (e: Exception) { message = e.localizedMessage.orEmpty() }
         }
-        var menu by remember { mutableStateOf(false) }
+        var playlistMenu by remember { mutableStateOf(false) }
         var editing by remember { mutableStateOf<Track?>(null) }
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
             var online by rememberSaveable { mutableStateOf(false) }
-            Row {
-                Text("Velora", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { online = !online }) { Text(if (online) "Local library" else "YouTube Music") }
+            var about by rememberSaveable { mutableStateOf(false) }
+            NavigationTitle(title = "Velora", onClick = { about = true })
+            if (about) {
+                val uri = LocalUriHandler.current
+                val license = remember { assets.open("ArchiveTune.txt").bufferedReader().use { it.readText() } }
+                AlertDialog(onDismissRequest = { about = false }, title = { Text("About Velora") },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Text("Version " + BuildConfig.VERSION_NAME)
+                            Text("Adapted from ArchiveTune. Copyright © Rukamori and the ArchiveTune contributors.")
+                            Text("Velora is free software under GPLv3 and comes without warranty.")
+                            TextButton(onClick = { uri.openUri("https://github.com/sreepathib/Velora/tree/" + BuildConfig.SOURCE_REVISION) }) {
+                                Text("Corresponding source")
+                            }
+                            Text(license)
+                        }
+                    }, confirmButton = { TextButton(onClick = { about = false }) { Text("Close") } })
             }
+            ChipsRow(listOf(false to "Device library", true to "YouTube Music"), online, { online = it })
             if (online) YouTubeMusicScreen(player, Modifier.weight(1f))
             else if (!allowed) {
                 Text("Allow audio access to discover songs on this device.")
                 Button(onClick = { ask.launch(permission) }) { Text("Allow audio access") }
             } else {
+                val tabs = listOf("Library", "Favorites", "History", "Queue")
+                ChipsRow(tabs.map { it to it }, view, { view = it; playlist = null })
                 Row {
                     Box {
-                        TextButton(onClick = { menu = true }) { Text(playlist ?: view) }
-                        DropdownMenu(menu, { menu = false }) {
-                            for (tab in listOf("Library", "Favorites", "History", "Queue")) {
-                                DropdownMenuItem({ Text(tab) }, { view = tab; playlist = null; menu = false })
-                            }
-                            for (list in lists) DropdownMenuItem({ Text("Playlist · $list") }, {
-                                playlist = list; view = "Playlist"; menu = false
+                        TextButton(onClick = { playlistMenu = true }, enabled = lists.isNotEmpty()) {
+                            Text(playlist ?: "Playlists")
+                        }
+                        DropdownMenu(playlistMenu, { playlistMenu = false }) {
+                            for (list in lists) DropdownMenuItem({ Text(list) }, {
+                                playlist = list; view = "Playlist"; playlistMenu = false
                             })
                         }
                     }
@@ -150,15 +169,16 @@ class MainActivity : ComponentActivity() {
                     if (tracks.isEmpty() && !scanning) Text("No matching tracks")
                     LazyColumn(Modifier.weight(1f)) {
                         items(tracks, key = { it.uri }) { track ->
-                            Row {
-                                TextButton(onClick = {
+                            MusicListItem(
+                                track.title, track.artist, player != null, player?.currentMediaItem?.mediaId == track.uri,
+                                player?.isPlaying == true, onClick = {
                                     val byUri = tracks.associateBy { it.uri }
                                     val order = playbackOrder(tracks.map { it.uri }, track.uri, false)
                                     player?.setMediaItems(order.map { byUri.getValue(it).item() }, order.indexOf(track.uri), 0)
-                                    player?.prepare(); player?.play()
-                                }, enabled = player != null, modifier = Modifier.weight(1f)) {
-                                    Column { Text(track.title); Text(track.artist, style = MaterialTheme.typography.bodySmall) }
-                                }
+                                    player?.prepare()
+                                    player?.play()
+                                },
+                            ) {
                                 TextButton(onClick = { editing = track; name = playlist.orEmpty() }) { Text("Options") }
                             }
                         }
@@ -197,8 +217,8 @@ private fun MediaController.editQueueItem(item: MediaItem, action: QueueAction) 
     }
 }
 
-private fun Track.item() = MediaItem.Builder().setMediaId(uri).setUri(uri)
-    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album).build()).build()
+internal fun Track.item() = MediaItem.Builder().setMediaId(uri).setUri(uri)
+    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album).setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build()
 
 @Composable
 private fun PlaybackControls(player: MediaController?, revision: Int) {
@@ -214,16 +234,11 @@ private fun PlaybackControls(player: MediaController?, revision: Int) {
             pos = player.currentPosition
         }
     }
-    Text(current.mediaMetadata.title?.toString().orEmpty(), style = MaterialTheme.typography.titleMedium)
+    if (player == null) return
+    MiniPlayer(player, current.mediaMetadata, player.isPlaying, player.playbackState == Player.STATE_ENDED, player.hasNextMediaItem())
     Slider(value = dragging ?: (pos.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f),
         onValueChange = { dragging = it }, enabled = duration > 0,
         onValueChangeFinished = { dragging?.let { player?.seekTo((it * duration).toLong()) }; dragging = null })
-    if (player == null) return
-    Row {
-        TextButton(onClick = { player.seekToPrevious() }) { Text("Prev") }
-        TextButton(onClick = { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition(0); player.prepare(); player.play() } }) { Text(if (player.isPlaying) "Pause" else "Play") }
-        TextButton(onClick = { player.seekToNextMediaItem() }, enabled = player.hasNextMediaItem()) { Text("Next") }
-    }
     Row {
         TextButton(onClick = {
             val items = List(player.mediaItemCount) { player.getMediaItemAt(it) }.associateBy { it.mediaId }

@@ -13,7 +13,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.*
-import uniffi.velora_native.*
+import dev.velora.online.MusicEntry
+import dev.velora.online.MusicPage
+import dev.velora.online.MusicView
 
 private fun MusicEntry.toPlayerItem() = MediaItem.Builder().setMediaId("ytmusic:" + id)
     .setUri("ytmusic://track/$id")
@@ -47,7 +49,7 @@ internal fun YouTubeMusicScreen(player: MediaController?, modifier: Modifier = M
         message = ""
         page = null
         try {
-            page = withContext(Dispatchers.IO) { musicCatalog(current.view, current.input, current.token, version) }
+            page = withContext(Dispatchers.IO) { onlineMusic.catalog(current.view, current.input, current.token) }
             if (page?.entries?.isEmpty() == true) message = "No playable tracks or playlists in this response."
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { message = e.localizedMessage.orEmpty() }
@@ -75,11 +77,11 @@ internal fun YouTubeMusicScreen(player: MediaController?, modifier: Modifier = M
             if (message.isNotEmpty()) Text(message)
         }
         items(page?.entries.orEmpty(), key = { it.id }) { entry ->
-            Row {
-                TextButton(modifier = Modifier.weight(1f), enabled = entry.playlist || player != null,
-                    onClick = { if (entry.playlist) load(PageRequest(MusicView.PLAYLIST, entry.id)) else play(entry) }) {
-                    Column { Text(entry.title); Text(if (entry.playlist) "Playlist" else entry.subtitle) }
-                }
+            MusicListItem(
+                entry.title, if (entry.playlist) "Playlist" else entry.subtitle, entry.playlist || player != null,
+                player?.currentMediaItem?.mediaId == "ytmusic:" + entry.id, player?.isPlaying == true,
+                onClick = { if (entry.playlist) load(PageRequest(MusicView.PLAYLIST, entry.id)) else play(entry) },
+            ) {
                 if (!entry.playlist) TextButton(onClick = { load(PageRequest(MusicView.RELATED, entry.id)) }) { Text("Related") }
             }
         }

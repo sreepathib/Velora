@@ -1,3 +1,11 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+// Adapted for Velora on 2026-12-04 for API 24 and the offline library.
 package dev.velora
 
 import android.app.PendingIntent
@@ -9,18 +17,26 @@ import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.common.*
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.*
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import java.util.concurrent.Executors
 
-class PlaybackService : MediaSessionService() {
-    private lateinit var session: MediaSession
-    private val writer = Executors.newSingleThreadExecutor()
+class PlaybackService : MediaLibraryService() {
+    private val sources by lazy { MusicSources(this) }
+    private lateinit var session: MediaLibrarySession
+    private val writer = com.google.common.util.concurrent.MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this).setMediaSourceFactory(
-            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(MusicSources(this).factory)
-        ).build().apply {
-            setAudioAttributes(AudioAttributes.DEFAULT, true)
-            setHandleAudioBecomingNoisy(true)
+            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(sources.factory)
+                .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
+        )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setSeekBackIncrementMs(5000)
+            .setSeekForwardIncrementMs(5000)
+            .build().apply {
             addListener(object : Player.Listener {
                 private var recorded: String? = null
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) { recorded = null }
@@ -35,7 +51,7 @@ class PlaybackService : MediaSessionService() {
             })
         }
         val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val callback = object : MediaSession.Callback {
+        val callback = object : LibraryBrowser(applicationContext, writer) {
             override fun onAddMediaItems(
                 mediaSession: MediaSession,
                 controller: MediaSession.ControllerInfo,
@@ -61,14 +77,15 @@ class PlaybackService : MediaSessionService() {
                 return Futures.immediateFuture(localItems)
             }
         }
-        session = MediaSession.Builder(this, player).setCallback(callback).setSessionActivity(activity).build()
+        session = MediaLibrarySession.Builder(this, player, callback).setSessionActivity(activity).build()
     }
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         if (controllerInfo.packageName == packageName || controllerInfo.isTrusted) session else null
 
     override fun onDestroy() {
         session.player.release()
         session.release()
+        sources.close()
         writer.shutdown()
         super.onDestroy()
     }
