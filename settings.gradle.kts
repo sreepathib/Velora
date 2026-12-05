@@ -11,6 +11,9 @@ pluginManagement {
         }
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
+        maven("https://maven.aliyun.com/repository/gradle-plugin") {
+            content { includeGroupByRegex("com[.]mikepenz[.]aboutlibraries[.]plugin.*") }
+        }
         gradlePluginPortal()
     }
 }
