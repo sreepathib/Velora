@@ -30,3 +30,7 @@ local.properties
 *.pk8
 keystore.properties
 key.properties
+
+node_modules/
+**/.cxx/
+morideobfuscator/src/main/assets/youtubei/youtubei.bundle.js

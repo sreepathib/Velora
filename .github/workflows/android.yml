@@ -16,13 +16,15 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Prepare the Velora toolchain
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: scripts/setup-dev.sh
+      - name: Build and verify Velora
         env:
-          VELORA_ACCEPT_ANDROID_SDK_LICENSE: ${{ vars.VELORA_ACCEPT_ANDROID_SDK_LICENSE }}
-        run: scripts/setup-dev.sh
-      - name: Assemble and verify both Android ABIs
-        env:
-          VELORA_INNERTUBE_CLIENT_VERSION: ${{ vars.VELORA_INNERTUBE_CLIENT_VERSION }}
+          VELORA_PROVIDER_API_KEY: ${{ vars.VELORA_PROVIDER_API_KEY }}
         run: scripts/verify-dev.sh
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

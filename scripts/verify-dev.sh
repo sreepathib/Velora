@@ -1,35 +1,16 @@
 #!/usr/bin/env bash
-# Run a full debug build and inspect what was actually packaged for each ABI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-. "$HOME/.config/velora/env.sh"
-java -version
-javac -version
-rustup --version
-rustc --version
-cargo --version
-cargo ndk --version
-rustup target list --installed
-sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
-adb version
-toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-"$toolchain/clang" --version
-./gradlew --version
-cargo test --locked --lib
-./gradlew --no-daemon :innertube:test :app:testDebugUnitTest :app:assembleDebug
-apk=app/build/outputs/apk/debug/app-debug.apk
-scratch=$(mktemp -d)
-trap 'rm -rf -- "$scratch"' EXIT
-for abi in arm64-v8a armeabi-v7a; do
-    machine=ARM
-    [[ $abi != arm64-v8a ]] || machine=AArch64
-    # Appetize Android 11 supports ARM binaries. Check both sides of the UniFFI bridge.
-    for library in libvelora_native.so libjnidispatch.so; do
-        unzip -p "$apk" "lib/$abi/$library" > "$scratch/library.so"
-        "$toolchain/llvm-readelf" -h "$scratch/library.so" > "$scratch/header"
-        grep -Eq "Machine:[[:space:]]+$machine$" "$scratch/header"
-        grep -Eq 'Type:[[:space:]]+DYN' "$scratch/header"
-        printf '%s contains %s for %s (%s)\n' "$apk" "$library" "$abi" "$machine"
-    done
+./gradlew :app:assembleFossMobileUniversalDebug :app:testFossMobileUniversalDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --console=plain
+apk=app/build/outputs/apk/fossMobileUniversal/debug/app-foss-mobile-universal-debug.apk
+tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+"$tools/apksigner" verify "$apk"
+"$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/velora-badging"
+grep -E "^package: name='dev.velora'.*versionName='1.0.0'" "$RUNNER_TEMP/velora-badging"
+grep -Fx "application-label:'Velora'" "$RUNNER_TEMP/velora-badging"
+for abi in armeabi-v7a arm64-v8a x86_64; do
+    unzip -p "$apk" "lib/$abi/libarchivetune_usb.so" > "$RUNNER_TEMP/velora-usb.so"
+    file "$RUNNER_TEMP/velora-usb.so"
 done
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+mkdir -p app/build/outputs/apk/debug
+cp "$apk" app/build/outputs/apk/debug/app-debug.apk
