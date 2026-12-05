@@ -911,88 +911,11 @@ object YTPlayerUtils {
                 setLogin = canUseLoggedInPlayback && metadataClient.supportsCookieAuthentication,
                 authState = authState,
             )
-        val metadataFailure = metadataResult.exceptionOrNull()
-        if (metadataFailure != null && canUseLoggedInPlayback && metadataFailure.isInvalidPlaybackLoginContextFailure()) {
-            Timber.tag(logTag).w(
-                metadataFailure,
-                "Logged-in playback context is stale for %s; retrying metadata with visitor playback",
-                videoId,
-            )
-            authState =
-                ensureVisitorDataReady(
-                    videoId = videoId,
-                    authState = authState.withoutAccountBoundPlaybackState(),
-                    forceRefresh = true,
-                    reason = "stale logged-in playback context",
-                )
-            canUseLoggedInPlayback = false
-            clearPlaybackAuthCaches()
-
-            val newSessionId = authState.sessionId
-            if (newSessionId != null) {
-                try {
-                    authState = mintWebPlaybackPoTokens(videoId, authState)
-                    sessionId = authState.sessionId
-                    metadataPoToken = authState.resolvePlayerPoToken(metadataClient, videoId = videoId)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (e: Exception) {
-                    Timber.tag(logTag).w(e, "PoToken generation failed for metadata retry request")
-                }
-            }
-
-            metadataResult =
-                YouTube.player(
-                    videoId = videoId,
-                    playlistId = playlistId,
-                    client = metadataClient,
-                    signatureTimestamp = signatureTimestamp,
-                    poToken = metadataPoToken,
-                    setLogin = canUseLoggedInPlayback && metadataClient.supportsCookieAuthentication,
-                    authState = authState,
-                )
-        }
-        if (metadataResult.exceptionOrNull()?.isForbiddenPlayerRequest() == true) {
-            for (fallbackClient in buildStreamClientOrder(preferredStreamClient, authState)) {
-                if (fallbackClient == metadataClient) continue
-                val useCookieAuthentication = canUseLoggedInPlayback && fallbackClient.supportsCookieAuthentication
-                if (fallbackClient.loginRequired && !useCookieAuthentication) continue
-
-                Timber.tag(logTag).i(
-                    "Metadata request was forbidden for %s; trying %s",
-                    describeClient(metadataClient),
-                    describeClient(fallbackClient),
-                )
-                val fallbackResult =
-                    YouTube.player(
-                        videoId = videoId,
-                        playlistId = playlistId,
-                        client = fallbackClient,
-                        signatureTimestamp = signatureTimestamp,
-                        setLogin = useCookieAuthentication,
-                        authState = authState,
-                    )
-                val fallbackFailure = fallbackResult.exceptionOrNull()
-                if (fallbackFailure != null) {
-                    if (fallbackFailure is CancellationException) throw fallbackFailure
-                    failedPlayerClients += describeClient(fallbackClient)
-                    playerRequestFailures += fallbackFailure
-                    Timber.tag(logTag).w(
-                        fallbackFailure,
-                        "Metadata fallback player request failed for %s via %s",
-                        videoId,
-                        describeClient(fallbackClient),
-                    )
-                }
-                val fallbackResponse = fallbackResult.getOrNull() ?: continue
-                if (fallbackResponse.playabilityStatus.status != "OK") continue
-
-                metadataClient = fallbackClient
-                metadataResult = fallbackResult
-                break
-            }
-        }
         var metadataPlayerResponse = metadataResult.getPlaybackPlayerResponseOrThrow(videoId, authState)
+        if (metadataPlayerResponse.playabilityStatus.status != "OK") {
+            throw LoginRequiredForPlaybackException(videoId, "https://music.youtube.com/watch?v=$videoId",
+                metadataPlayerResponse.playabilityStatus.reason)
+        }
         var expectedDurationMs =
             metadataPlayerResponse.videoDetails
                 ?.lengthSeconds
@@ -1075,7 +998,8 @@ object YTPlayerUtils {
                             authState = authState,
                         ).also { result ->
                             result.exceptionOrNull()?.let { failure ->
-                                if (failure is CancellationException) throw failure
+                                if (failure is CancellationException || failure.isForbiddenPlayerRequest() ||
+                                    failure.isInvalidPlaybackLoginContextFailure()) throw failure
                                 failedPlayerClients += describeClient(client)
                                 playerRequestFailures += failure
                                 Timber.tag(logTag).w(
